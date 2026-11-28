@@ -2220,7 +2220,8 @@ export default class UsernameAvatarExtension extends Extension {
             touching: this._settings?.get_boolean('hide-topbar-touching'),
         }, focused ? {
             fullscreen: Boolean(focused.fullscreen),
-            maximized: focused.is_maximized?.() ?? false,
+            maximized: focused.is_maximized?.() ??
+                (focused.maximized_horizontally && focused.maximized_vertically),
             monitor: focused.get_monitor?.(),
             y: frameRect?.y ?? Number.MAX_SAFE_INTEGER,
             x: frameRect?.x,
@@ -2260,17 +2261,17 @@ export default class UsernameAvatarExtension extends Extension {
 
     _setPanelAutohide(hidden) {
         const panel = Main.layoutManager.panelBox;
+        if (!hidden || !panel)
+            this._syncPanelStrut(false);
         if (!panel) return;
         if (!hidden) {
             if (this._panelOriginal) {
-                panel.remove_transition('translation-y');
                 if (panel.translation_y === this._panelOwnedTranslation)
                     panel.translation_y = this._panelOriginal.y;
                 panel.track_hover = this._panelOriginal.trackHover;
                 panel.disconnectObject(this);
                 this._panelOriginal = null;
             }
-            this._panelAutohideActive = false;
             this._destroyPanelRevealActor();
             return;
         }
@@ -2280,11 +2281,29 @@ export default class UsernameAvatarExtension extends Extension {
             panel.track_hover = true;
             panel.connectObject('notify::hover', () => this._schedulePanelHide(), this);
         }
-        this._panelAutohideActive = true;
         this._ensurePanelRevealActor();
         const reveal = this._panelTemporarilyRevealed || panel.hover || Main.overview.visible;
         this._panelOwnedTranslation = this._panelOriginal.y + (reveal ? 0 : -panel.height);
         panel.translation_y = this._panelOwnedTranslation;
+        // A temporary reveal overlays the window instead of resizing it.
+        this._syncPanelStrut(true);
+    }
+
+    _syncPanelStrut(suppress) {
+        const layout = Main.layoutManager;
+        const tracked = layout._trackedActors?.find(entry => entry.actor === layout.panelBox);
+        if (this._panelStrutOwner && (!suppress || this._panelStrutOwner !== tracked)) {
+            this._panelStrutOwner.affectsStruts = true;
+            this._panelStrutOwner = null;
+            layout._queueUpdateRegions?.();
+        }
+        if (!suppress || tracked?.affectsStruts !== true ||
+            typeof layout._queueUpdateRegions !== 'function')
+            return;
+        // Keep the chrome entry and its input/visibility policy intact.
+        this._panelStrutOwner = tracked;
+        tracked.affectsStruts = false;
+        layout._queueUpdateRegions();
     }
 
     _schedulePanelHide() {
@@ -2320,6 +2339,9 @@ export default class UsernameAvatarExtension extends Extension {
             this._syncFullscreenPanelVisibility();
         }, 'leave-event', () => this._schedulePanelHide(), this);
         Main.uiGroup.add_child(this._panelRevealActor);
+        const panel = Main.layoutManager.panelBox;
+        if (panel?.get_parent() === Main.uiGroup)
+            Main.uiGroup.set_child_below_sibling(this._panelRevealActor, panel);
     }
 
     _destroyPanelRevealActor() {

@@ -55,7 +55,11 @@ GNOME version (45 through 51):
    exiting fullscreen. Confirm that the panel returns. A focused fullscreen
    window on a secondary display should hide the panel only with the
    all-monitors option enabled. Turn off fullscreen autohide and verify that
-   GNOME's own fullscreen visibility policy resumes.
+   GNOME's own fullscreen visibility policy resumes. Compare fullscreen and
+   maximized window bounds against the monitor: the hidden panel should not
+   reserve a strip. Hover to reveal the panel; the window should not resize,
+   and the top edge of the visible panel should still receive clicks. Disable
+   autohide and verify the normal maximized work area returns.
 6. Enable each available metric, hover and keyboard-focus it, verify values
    against system tools, select alternate devices, and test battery/lock polling.
 7. Inspect the Shell journal for errors during operation and shutdown.

@@ -12,10 +12,10 @@ physical/bridge endpoint network modes are available in Preferences. Select a
 VPN interface explicitly to measure its traffic. Disk totals count physical
 whole disks rather than RAID/device-mapper layers and partitions.
 
-Autohide translates the panel without changing Shell's chrome registration or
-strut policy. This deliberately retains Shell's reserved panel area; it avoids
-taking ownership of another extension's work-area policy. Hover holds reveal
-open, and disable restores the panel translation owned by this extension.
+Autohide translates the panel and temporarily releases its reserved screen
+space without removing Shell's chrome registration. A hover reveal overlays
+the window instead of resizing it. Disabling autohide restores the original
+reservation and the panel translation owned by this extension.
 
 Slovenian and Polish core UI catalogs are shipped. Untranslated strings use
 English. Run `bash po/compile.sh` (gettext/msgfmt required) after editing PO
@@ -53,7 +53,7 @@ complete physical compatibility matrix has not been run.
 - Option to use colored metrics or default white panel styling separately for usage and temperatures
 - Configurable metric order, GPU selection, temperature thresholds, polling intervals, Celsius/Fahrenheit temperatures, and optional decimal values
 - Lock-aware polling and battery-adaptive refresh intervals
-- Animated top-edge reveal while top-bar autohide is active
+- Top-edge reveal while top-bar autohide is active
 - GNOME 50 / Fedora 44 convenience toggles for primary paste and touchpad middle click
 - Preferences diagnostics, reset-to-defaults, author, license, description, and installed version
 

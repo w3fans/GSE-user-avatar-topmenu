@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.14
+
+- Release the panel's reserved screen space while autohide is active and restore it on exit, without unregistering Shell chrome. Hover reveal overlays the window without resizing it.
+- Place the top-edge reveal target below the panel so it cannot intercept clicks on the revealed panel.
+- Detect maximized windows on older GNOME versions and leave other extensions' panel animations alone.
+
 ## 0.8.13
 
 - Restore the top bar when focus leaves fullscreen, even if GNOME Shell still considers the primary monitor fullscreen. The all-monitors option still extends the rule to focused fullscreen windows on secondary monitors.

@@ -65,19 +65,35 @@ test('1000 metric samples retain actor identity and focus; removals destroy only
 
 test('autohide preserves chrome ownership and restores original translation and hover policy', () => {
     const source = fs.readFileSync(new URL('../extension.js', import.meta.url), 'utf8');
-    const method = source.slice(source.indexOf('    _setPanelAutohide(hidden)'), source.indexOf('    _schedulePanelHide()'));
+    const methods = source.slice(source.indexOf('    _setPanelAutohide(hidden)'), source.indexOf('    _schedulePanelHide()'));
     const panel = {translation_y: 17, height: 30, visible: true, track_hover: false, hover: false,
-        connectObject() {}, disconnectObject() {}, remove_transition() {}};
-    const hide = new Function('Main', `return ${method.trim().replace('_setPanelAutohide(hidden)', 'function(hidden)')};`)(
-        {layoutManager: {panelBox: panel}, overview: {visible: false}});
-    const owner = {_ensurePanelRevealActor() {}, _destroyPanelRevealActor() { this._panelTemporarilyRevealed = false; }};
-    hide.call(owner, true); assert.equal(panel.translation_y, -13);
-    panel.hover = true; hide.call(owner, true); assert.equal(panel.translation_y, 17);
-    panel.hover = false; hide.call(owner, true); assert.equal(panel.translation_y, -13);
-    hide.call(owner, false); assert.equal(panel.translation_y, 17); assert.equal(panel.track_hover, false);
-    hide.call(owner, true); panel.translation_y = 9; hide.call(owner, false);
+        connectObject() {}, disconnectObject() {},
+        remove_transition() { assert.fail('Autohide does not own any panel transitions'); }};
+    const entry = {actor: panel, affectsStruts: true, trackFullscreen: true};
+    const updates = [];
+    const layoutManager = {panelBox: panel, _trackedActors: [entry],
+        _queueUpdateRegions() { updates.push(entry.affectsStruts); }};
+    const owner = new Function('Main', `return ({${methods.replace(/\n    }\n\n    _syncPanelStrut/, '\n    },\n    _syncPanelStrut')}});`)(
+        {layoutManager, overview: {visible: false}});
+    owner._ensurePanelRevealActor = () => {};
+    owner._destroyPanelRevealActor = () => { owner._panelTemporarilyRevealed = false; };
+    owner._setPanelAutohide(true); assert.equal(panel.translation_y, -13);
+    assert.equal(entry.affectsStruts, false);
+    panel.hover = true; owner._setPanelAutohide(true); assert.equal(panel.translation_y, 17);
+    assert.equal(entry.affectsStruts, false); // Overlay, not a work-area resize.
+    panel.hover = false; owner._setPanelAutohide(true); assert.equal(panel.translation_y, -13);
+    owner._setPanelAutohide(false); assert.equal(panel.translation_y, 17); assert.equal(panel.track_hover, false);
+    assert.deepEqual(updates, [false, true]);
+    assert.deepEqual(layoutManager._trackedActors, [entry]);
+    assert.equal(entry.trackFullscreen, true);
+    owner._setPanelAutohide(true); panel.translation_y = 9; owner._setPanelAutohide(false);
     assert.equal(panel.translation_y, 9);
     assert.equal(panel.visible, true);
+
+    entry.affectsStruts = false; // Don't restore a reservation another extension removed.
+    owner._setPanelAutohide(true); owner._setPanelAutohide(false);
+    assert.equal(entry.affectsStruts, false);
+    assert.deepEqual(updates, [false, true, false, true]);
 });
 
 test('fullscreen autohide follows focus and restores Shell tracking when turned off', () => {
@@ -134,6 +150,14 @@ test('fullscreen autohide follows focus and restores Shell tracking when turned 
     sync();
     assert.equal(tracked.trackFullscreen, true);
     assert.equal(panel.visible, false); // The default Shell policy is back.
+    assert.equal(owner.hidden, false);
+
+    settings['hide-topbar-maximized'] = true;
+    display.focus_window = {...window(false, 0), maximized_horizontally: true, maximized_vertically: true};
+    sync();
+    assert.equal(owner.hidden, true);
+    display.focus_window.maximized_vertically = false;
+    sync();
     assert.equal(owner.hidden, false);
 });
 
